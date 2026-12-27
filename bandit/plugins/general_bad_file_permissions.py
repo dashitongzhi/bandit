@@ -53,6 +53,7 @@ file is set world write or executable. Warnings are given with HIGH confidence.
     Added checks for S_IWGRP and S_IXOTH
 
 """  # noqa: E501
+import ast
 import stat
 
 import bandit
@@ -69,12 +70,45 @@ def _stat_is_dangerous(mode):
     )
 
 
+def _get_mode(node):
+    """Resolve an integer mode literal or a combination of stat constants."""
+    if isinstance(node, ast.Constant):
+        if isinstance(node.value, int) and not isinstance(node.value, bool):
+            return node.value
+        return None
+
+    if (
+        isinstance(node, ast.Attribute)
+        and isinstance(node.value, ast.Name)
+        and node.value.id == "stat"
+    ):
+        value = getattr(stat, node.attr, None)
+        if isinstance(value, int):
+            return value
+        return None
+
+    if isinstance(node, ast.BinOp) and isinstance(
+        node.op, (ast.BitOr, ast.BitAnd, ast.BitXor)
+    ):
+        left = _get_mode(node.left)
+        right = _get_mode(node.right)
+        if left is None or right is None:
+            return None
+        if isinstance(node.op, ast.BitOr):
+            return left | right
+        if isinstance(node.op, ast.BitAnd):
+            return left & right
+        return left ^ right
+
+    return None
+
+
 @test.checks("Call")
 @test.test_id("B103")
 def set_bad_file_permissions(context):
     if "chmod" in context.call_function_name:
         if context.call_args_count == 2:
-            mode = context.get_call_arg_at_position(1)
+            mode = _get_mode(context.node.args[1])
 
             if (
                 mode is not None
