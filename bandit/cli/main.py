@@ -81,8 +81,14 @@ def _init_extensions():
     return ext_loader.MANAGER
 
 
-def _log_option_source(default_val, arg_val, ini_val, option_name):
+def _log_option_source(
+    default_val, arg_val, ini_val, option_name, arg_provided=False
+):
     """It's useful to show the source of each option."""
+    if arg_provided:
+        LOG.info("Using command line arg for %s", option_name)
+        return arg_val
+
     # When default value is not defined, arg_val and ini_val is deterministic
     if default_val is None:
         if arg_val:
@@ -99,6 +105,18 @@ def _log_option_source(default_val, arg_val, ini_val, option_name):
     # Certainly a value is passed to command line
     else:
         return arg_val
+
+
+def _cli_option_provided(*options):
+    """Return whether one of the options was explicitly passed to the CLI."""
+    for argument in sys.argv[1:]:
+        for option in options:
+            if argument == option or argument.startswith(f"{option}="):
+                return True
+            if option.startswith("-") and not option.startswith("--"):
+                if argument.startswith(option) and len(argument) > len(option):
+                    return True
+    return False
 
 
 def _running_under_virtualenv():
@@ -463,6 +481,7 @@ def main():
             args.config_file,
             ini_options.get("configfile"),
             "config file",
+            _cli_option_provided("-c", "--configfile"),
         )
 
         args.excluded_paths = _log_option_source(
@@ -470,6 +489,7 @@ def main():
             args.excluded_paths,
             ini_options.get("exclude"),
             "excluded paths",
+            _cli_option_provided("-x", "--exclude"),
         )
 
         args.skips = _log_option_source(
@@ -477,6 +497,7 @@ def main():
             args.skips,
             ini_options.get("skips"),
             "skipped tests",
+            _cli_option_provided("-s", "--skip"),
         )
 
         args.tests = _log_option_source(
@@ -484,6 +505,7 @@ def main():
             args.tests,
             ini_options.get("tests"),
             "selected tests",
+            _cli_option_provided("-t", "--tests"),
         )
 
         ini_targets = ini_options.get("targets")
@@ -495,6 +517,7 @@ def main():
             args.targets,
             ini_targets,
             "selected targets",
+            bool(args.targets),
         )
 
         # TODO(tmcpeak): any other useful options to pass from .bandit?
@@ -504,6 +527,7 @@ def main():
             args.recursive,
             ini_options.get("recursive"),
             "recursive scan",
+            _cli_option_provided("-r", "--recursive"),
         )
 
         args.agg_type = _log_option_source(
@@ -511,6 +535,7 @@ def main():
             args.agg_type,
             ini_options.get("aggregate"),
             "aggregate output type",
+            _cli_option_provided("-a", "--aggregate"),
         )
 
         args.context_lines = _log_option_source(
@@ -518,6 +543,7 @@ def main():
             args.context_lines,
             int(ini_options.get("number") or 0) or None,
             "max code lines output for issue",
+            _cli_option_provided("-n", "--number"),
         )
 
         args.profile = _log_option_source(
@@ -525,6 +551,7 @@ def main():
             args.profile,
             ini_options.get("profile"),
             "profile",
+            _cli_option_provided("-p", "--profile"),
         )
 
         args.severity = _log_option_source(
@@ -532,6 +559,7 @@ def main():
             args.severity,
             ini_options.get("level"),
             "severity level",
+            _cli_option_provided("-l", "--level", "--severity-level"),
         )
 
         args.confidence = _log_option_source(
@@ -539,6 +567,9 @@ def main():
             args.confidence,
             ini_options.get("confidence"),
             "confidence level",
+            _cli_option_provided(
+                "-i", "--confidence", "--confidence-level"
+            ),
         )
 
         args.output_format = _log_option_source(
@@ -546,6 +577,7 @@ def main():
             args.output_format,
             ini_options.get("format"),
             "output format",
+            _cli_option_provided("-f", "--format"),
         )
 
         args.msg_template = _log_option_source(
@@ -553,6 +585,7 @@ def main():
             args.msg_template,
             ini_options.get("msg-template"),
             "output message template",
+            _cli_option_provided("--msg-template"),
         )
 
         args.output_file = _log_option_source(
@@ -560,6 +593,7 @@ def main():
             args.output_file,
             ini_options.get("output"),
             "output file",
+            _cli_option_provided("-o", "--output"),
         )
 
         args.verbose = _log_option_source(
@@ -567,6 +601,7 @@ def main():
             args.verbose,
             ini_options.get("verbose"),
             "output extra information",
+            _cli_option_provided("-v", "--verbose"),
         )
 
         args.debug = _log_option_source(
@@ -574,6 +609,7 @@ def main():
             args.debug,
             ini_options.get("debug"),
             "debug mode",
+            _cli_option_provided("-d", "--debug"),
         )
 
         args.quiet = _log_option_source(
@@ -581,6 +617,7 @@ def main():
             args.quiet,
             ini_options.get("quiet"),
             "silent mode",
+            _cli_option_provided("-q", "--quiet", "--silent"),
         )
 
         args.ignore_nosec = _log_option_source(
@@ -588,6 +625,7 @@ def main():
             args.ignore_nosec,
             ini_options.get("ignore-nosec"),
             "do not skip lines with # nosec",
+            _cli_option_provided("--ignore-nosec"),
         )
 
         args.baseline = _log_option_source(
@@ -595,6 +633,7 @@ def main():
             args.baseline,
             ini_options.get("baseline"),
             "path of a baseline report",
+            _cli_option_provided("-b", "--baseline"),
         )
 
     try:

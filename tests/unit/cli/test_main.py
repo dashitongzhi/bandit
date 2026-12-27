@@ -167,6 +167,22 @@ class BanditCLIMainTests(testtools.TestCase):
             ),
         )
 
+    def test_log_option_source_explicit_arg_matching_default(self):
+        self.assertEqual(
+            "file",
+            bandit._log_option_source(
+                "file", "file", "vuln", "aggregate", arg_provided=True
+            ),
+        )
+
+    @mock.patch("sys.argv", ["bandit", "--format=txt"])
+    def test_cli_option_provided_long_option_with_value(self):
+        self.assertTrue(bandit._cli_option_provided("-f", "--format"))
+
+    @mock.patch("sys.argv", ["bandit", "-f", "txt"])
+    def test_cli_option_provided_short_option(self):
+        self.assertTrue(bandit._cli_option_provided("-f", "--format"))
+
     def test_log_option_source_no_values(self):
         # Test that None is returned when no command argument or ini value are
         # provided
@@ -277,6 +293,32 @@ class BanditCLIMainTests(testtools.TestCase):
             fd.write(bandit_baseline_content)
         # assert a SystemExit with code 2
         self.assertRaisesRegex(SystemExit, "2", bandit.main)
+
+    @mock.patch(
+        "sys.argv",
+        [
+            "bandit",
+            "-f",
+            "txt",
+            "--ini",
+            "config.ini",
+            "-o",
+            "report",
+            "sample.py",
+        ],
+    )
+    def test_main_explicit_default_format_overrides_ini(self):
+        temp_directory = self.useFixture(fixtures.TempDir()).path
+        os.chdir(temp_directory)
+        with open("config.ini", "w") as fd:
+            fd.write("[bandit]\nformat = json\n")
+        with open("sample.py", "w") as fd:
+            fd.write("assert True\n")
+
+        self.assertRaisesRegex(SystemExit, "1", bandit.main)
+
+        with open("report") as fd:
+            self.assertTrue(fd.read().startswith("Run started:"))
 
     @mock.patch(
         "sys.argv", ["bandit", "-c", "bandit.yaml", "test", "-o", "output"]
